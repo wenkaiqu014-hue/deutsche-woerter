@@ -1,7 +1,7 @@
 // The new worker waits for all old tabs to close. A partial install cannot replace them.
 const base=self.registration.scope;
-const prefix='de-shell:'+base+':',name=prefix+'5f1d7140392e';
-const assets={"icon-180.png":"581e2f53e08efb5960946006b503eb59e659c8e13e97d9b3a3fb206d7dce3938","icon-192.png":"fac329e6baca610073ae968649dca87320e8cafbf8d5c1f1ce00d12e52238567","icon-512.png":"013d4162c05149c3743e729f6dba1d6c60705ad9fb66789b39e9db06e7f91c37","manifest.webmanifest":"f97bafeb92c3872cb21377dea65138d2b4aa9f315377c3b1e9a15de4d47303cb","index.html":"9cafa4e06f904ca22ddf0d2e44a8134eaa879dfc0818829dfcb68ef9050ea398"};
+const prefix='de-shell:'+base+':',name=prefix+'943d66361ff0';
+const assets={"icon-180.png":"581e2f53e08efb5960946006b503eb59e659c8e13e97d9b3a3fb206d7dce3938","icon-192.png":"fac329e6baca610073ae968649dca87320e8cafbf8d5c1f1ce00d12e52238567","icon-512.png":"013d4162c05149c3743e729f6dba1d6c60705ad9fb66789b39e9db06e7f91c37","manifest.webmanifest":"f97bafeb92c3872cb21377dea65138d2b4aa9f315377c3b1e9a15de4d47303cb","index.html":"c2379647d7c4cdf407d635d246f92235fadd7b92cdf550d55fd1ebcca28ce866"};
 async function fetchAsset(cache,file,installing){
   const url=new URL(file,base);
   const response=await fetch(url,{cache:'no-store',redirect:'error'});
