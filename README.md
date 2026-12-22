@@ -1,6 +1,6 @@
-# 德语单词
+# 德语单词 · Deutsche Wörter
 
-[打开德语单词](https://wenkaiqu014-hue.github.io/deutsch-woerter/)　[查看本机备份](https://wenkaiqu014-hue.github.io/deutsch-woerter/recover.html)　[词库与发音来源](https://wenkaiqu014-hue.github.io/deutsch-woerter/credits.html)
+[打开德语单词](https://wenkaiqu014-hue.github.io/deutsche-woerter/)　[查看本机备份](https://wenkaiqu014-hue.github.io/deutsche-woerter/recover.html)　[词库与发音来源](https://wenkaiqu014-hue.github.io/deutsche-woerter/credits.html)
 
 ## v0.3.2
 
@@ -12,12 +12,16 @@
 
 ## 找回进度
 
-请用之前背词的设备和浏览器打开[本机备份](https://wenkaiqu014-hue.github.io/deutsch-woerter/recover.html)。先核对保存时间、词书和已学数量，点「导出」留一份文件。要回到那份进度，点「恢复这份记录」再点「确认恢复」。此操作会替换全部词书的进度。
+请用之前背词的设备和浏览器打开[本机备份](https://wenkaiqu014-hue.github.io/deutsche-woerter/recover.html)。先核对保存时间、词书和已学数量，点「导出」留一份文件。要回到那份进度，点「恢复这份记录」再点「确认恢复」。此操作会替换全部词书的进度。
 
 记录保存在本机。新版最多保留最近 7 个学习日的备份。换手机、换浏览器或清理网站数据前，请导出全部记录。个人备份请自行保管，不要上传到仓库。
+
+## 新网址
+
+建议收藏[新网址](https://wenkaiqu014-hue.github.io/deutsche-woerter/)。旧网址和已安装的图标仍可使用。在同一个浏览器、同一个存储空间中打开新网址，沿用原来的本机进度和备份。首次打开新网址需要联网。更换设备、浏览器或使用独立安装环境前，请先导出备份。
 
 ## 更新和离线使用
 
 用原来的浏览器或桌面图标联网打开，进入「学习设置」→「离线使用」→「检查更新」。提示新版就绪后，关闭所有该站点的标签页和桌面应用，再从原入口打开。重新进入「学习设置」，底部显示 0.3.2 即更新完成。升级前建议先导出学习记录。请勿为了更新而清除网站数据。
 
-发音可以联网点播，或在「离线使用」里下载本书或全部发音。新版已重新分包，旧版下载的录音需要重新下载。全部发音约 73 MB。真人录音来自 Wikimedia Commons，词表、录音作者与许可见[词库与发音来源](https://wenkaiqu014-hue.github.io/deutsch-woerter/credits.html)。
+发音可以联网点播，或在「离线使用」里下载本书或全部发音。新版已重新分包，旧版下载的录音需要重新下载。全部发音约 73 MB。真人录音来自 Wikimedia Commons，词表、录音作者与许可见[词库与发音来源](https://wenkaiqu014-hue.github.io/deutsche-woerter/credits.html)。
