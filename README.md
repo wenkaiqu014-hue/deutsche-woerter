@@ -1,8 +1,14 @@
 # 德语单词
 
-[打开德语单词](https://wenkaiqu014-hue.github.io/deutsch-woerter/)　[查看本机备份](https://wenkaiqu014-hue.github.io/deutsch-woerter/recover.html)　[发音来源与许可](https://wenkaiqu014-hue.github.io/deutsch-woerter/credits.html)
+[打开德语单词](https://wenkaiqu014-hue.github.io/deutsch-woerter/)　[查看本机备份](https://wenkaiqu014-hue.github.io/deutsch-woerter/recover.html)　[词库与发音来源](https://wenkaiqu014-hue.github.io/deutsch-woerter/credits.html)
 
-可以按教材章节学习、自建词书，或在「调整计划」里选「直接复习」。v0.3.1 增加了德语 QWERTZ 键盘、例句和动词变位朗读。新学与复习共用一套练习设置。
+## v0.3.2
+
+新增 A1–C2 六本分级词书，共 8,000 个学习条目。分级供学习参考。两册教材和自定义词书继续可用。学习设置支持跟随系统、浅色和深色主题，也可以通过页面底部的邮箱反馈问题。
+
+- 学习时可以按需从其他词书导入进度。切换词书不会自动合并两本书的学习记录。
+- 电脑和手机上都能使用内置德语键盘，连续拼写时键盘保持展开。形容词比较级和最高级练习增加了变音辨析。
+- 本版仅使用真人发音。分级词书中有 7,470 个条目可朗读，部分冠词或 sich 与词头分段播放。缺少录音的单词、例句或变位仍可阅读。
 
 ## 找回进度
 
@@ -12,6 +18,6 @@
 
 ## 更新和离线使用
 
-用原来的浏览器或桌面图标联网打开，进入「学习设置」→「离线使用」→「检查更新」。提示新版就绪后，关闭所有该站点的标签页和桌面应用，再从原入口打开。设置底部应显示 0.3.1。更新会重置旧版练习偏好，学习记录和个人助记沿用。
+用原来的浏览器或桌面图标联网打开，进入「学习设置」→「离线使用」→「检查更新」。提示新版就绪后，关闭所有该站点的标签页和桌面应用，再从原入口打开。重新进入「学习设置」，底部显示 0.3.2 即更新完成。升级前建议先导出学习记录。请勿为了更新而清除网站数据。
 
-发音可联网点播。需要离线时，在「离线使用」里分别下载单词、例句、动词变位，或点「下载全部」，全部音频约 115 MB。真人录音来自 Wikimedia Commons，其余发音采用 Thorsten CC0 合成。各录音作者、原文件及许可见[发音来源与许可](https://wenkaiqu014-hue.github.io/deutsch-woerter/credits.html)。
+发音可以联网点播，或在「离线使用」里下载本书或全部发音。新版已重新分包，旧版下载的录音需要重新下载。全部发音约 73 MB。真人录音来自 Wikimedia Commons，词表、录音作者与许可见[词库与发音来源](https://wenkaiqu014-hue.github.io/deutsch-woerter/credits.html)。
