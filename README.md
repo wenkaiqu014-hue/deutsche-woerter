@@ -2,6 +2,16 @@
 
 [打开德语单词](https://wenkaiqu014-hue.github.io/deutsche-woerter/)　[查看本机备份](https://wenkaiqu014-hue.github.io/deutsche-woerter/recover.html)　[词库与发音来源](https://wenkaiqu014-hue.github.io/deutsche-woerter/credits.html)
 
+## 许可范围
+
+[MIT 许可证](LICENSE)仅适用于 Deutsche Wörter 的自研程序代码。复制或分发全部或实质性部分代码时，请保留版权声明和许可声明。
+
+词库、教材、例句和音频各自沿用原授权条款，即使嵌入 HTML、JavaScript 或离线包中，也不适用上述 MIT 许可证。
+
+- 改编的开放分级词库按 CC BY-SA 4.0 共享，Tatoeba 例句及其改译沿用 CC BY 2.0 FR。
+- 教材、课程资料及其他未明确开放授权的学习内容，须遵守相应权利人的授权范围。
+- 真人录音按每条录音标注的许可使用。具体来源、署名和许可见[词库与发音来源](docs/credits.html)。
+
 ## v1.0.0
 
 新建词书时，教材章节与欧标分级词表分开显示。小屏上的长单词会尽量完整显示，避免从单词中间换行。页面与词库分开下载，以后仅更新界面时可复用本机已保存的词库。
