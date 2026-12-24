@@ -11,7 +11,7 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./icon-180.png">
 <link rel="icon" href="./icon-192.png">
-<meta name="app-version" content="1.1.0 (291368)">
+<meta name="app-version" content="1.1.1 (eb5884)">
 <title>德语单词 · Deutsche Wörter</title>
 <script>
 // Apply the device preference before the browser starts reading the word library.
@@ -653,6 +653,51 @@ main:has(.quiz)~#notice{top:10px;bottom:auto}
 #archive>.sub,#archive>.warn{padding:10px 6px}
 #archive h3.section{margin-left:14px;font-size:.88rem;font-weight:500}
 .preferences p a{color:var(--blue)}
+
+/* The update notice follows the shortcuts and never covers the study buttons. */
+#homeUpdate{position:relative;isolation:isolate;display:flex;align-items:center;justify-content:center;gap:9px;min-height:56px;padding:4px 14px;margin-top:14px;color:#213d72;font-size:.9375rem;line-height:1.4;font-weight:500}
+#homeUpdate::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:14px;background:#e7efff}
+#homeUpdate>svg{flex:none;width:21px;height:21px;stroke-width:1.8;color:var(--blue)}
+#homeUpdate[data-state=ready]{padding-inline:15px 0}
+#homeUpdate[data-state=ready] span{flex:1}
+#homeUpdate button{flex:none;border-radius:10px}
+#applyUpdate{color:var(--blue);font-weight:600;padding:0 3px 0 7px}
+#dismissUpdate{position:relative;display:grid;place-items:center;color:var(--sub);width:44px}
+#dismissUpdate::before{content:"";position:absolute;left:0;height:16px;width:1px;background:#c7d7f4}
+#dismissUpdate svg{width:17px;height:17px}
+#homeUpdate[data-state=busy]>svg{animation:fetchClip .9s linear infinite}
+#homeUpdate[data-state=done]{font-variant-numeric:tabular-nums;gap:6px;color:#515e73;font-size:.9rem}
+#homeUpdate[data-state=done]::before{opacity:0;animation:updateFade .32s ease-out}
+#homeUpdate[data-state=done]>svg{width:1.16rem;height:1.16rem;stroke-width:2.6}
+#homeUpdate[data-state=done] path{stroke-dasharray:1;animation:updateTick .28s cubic-bezier(.22,.7,.32,1) both}
+#homeUpdate.out{opacity:0;transition:opacity .2s ease-out}
+#homeUpdate[data-state=done].out{transition-duration:.32s}
+@keyframes updateFade{from{opacity:1}to{opacity:0;transform:scale(.72,.88)}}
+@keyframes updateTick{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+[data-theme=dark] #homeUpdate{color:#d3e5ff}
+[data-theme=dark] #homeUpdate::before{background:#1c304f}
+[data-theme=dark] #homeUpdate[data-state=done]{color:#b9c5d7}
+[data-theme=dark] #dismissUpdate::before{background:#3d5377}
+@media(prefers-contrast:more){:root #homeUpdate[data-state=done]{color:var(--ink)}}
+@media(max-width:354px){#homeUpdate[data-state=ready]{font-size:.875rem;gap:6px;padding-left:11px}#homeUpdate>svg{height:19px;width:19px}#applyUpdate{padding-left:0}}
+@media(max-height:740px){
+  #homeUpdate{min-height:50px;margin-top:10px;padding-block:2px}
+  .home .plan{padding-block:15px}
+  .home .plan hr{margin:12px 0}
+  .home .counts{margin:9px 0 0}
+  .home .shortcuts{padding-block:12px}
+}
+@media(max-height:640px){
+  .home.pad{padding-bottom:8px}
+  .home .plan{padding-block:12px}
+  .home .plan hr{margin:9px 0 4px}
+  .home .counts{margin:4px 0 0}
+  .home .counts strong{font-size:33px}
+  .home .counts button{margin-top:5px;min-height:46px}
+  .home .shortcuts{padding-block:8px}
+  .home .shortcuts svg{margin-bottom:3px}
+  #homeUpdate{min-height:46px}
+}
 </style>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -821,6 +866,7 @@ window.deVoice=(()=>{
 'use strict';
 // Keep the v0.2 database name and store. Old tabs can still use slot 1.
 window.deRecords=(()=>{
+  const version=document.querySelector('meta[name=app-version]').content.split(' ')[0];
   const directLink=location.pathname.endsWith('/recover.html')||location.hash==='#records';
   const db=new Promise((resolve,reject)=>{
     const req=indexedDB.open('de-recovery:'+storageBase,1);
@@ -871,7 +917,7 @@ window.deRecords=(()=>{
       if(localStorage.getItem(libraryKey)!==raw)return;
       const t=table(store,'readwrite'),tx=t.transaction;
       const now=new Date(),day='day:'+Practice.today(now);
-      const value={raw,time:now.toISOString(),version:'1.1.0'};
+      const value={raw,time:now.toISOString(),version};
       let saved=false;
       tx.oncomplete=()=>{
         if(saved){expected=raw;problem=false}
@@ -962,7 +1008,7 @@ window.deRecords=(()=>{
     if(storageBlocked)return recordPage(true,all);
     const last=all.get(1);
     const candidate=loadedRaw??(validCopy(last?.raw)?last.raw:null);
-    if(candidate&&last?.version!=='1.1.0'&&!all.has('upgrade-v1')){
+    if(candidate&&last?.version!==version&&!all.has('upgrade-v1')){
       try{await preserve('upgrade-v1',candidate)}catch{return recordPage(true,all)}
     }
     if(!storageCurrent())return;
@@ -988,14 +1034,20 @@ window.deRecords=(()=>{
     }
     current();
   }
-  return {boot,copies,checkpoint,current,preserve,dailyKeys,directLink,backupFailed:()=>problem};
+  async function syncForUpdate(raw){
+    // The read queues behind the pending IndexedDB write, including any debounced draft.
+    checkpoint(raw);
+    const copy=(await bounded(readAll(true))).get(1);
+    return copy?.raw===raw&&loadedRaw===raw&&storageCurrent();
+  }
+  return {boot,copies,checkpoint,current,preserve,dailyKeys,directLink,syncForUpdate,backupFailed:()=>problem};
 })();
 
 'use strict';
 window.deOffline=(()=>{
   const {unit,inspect}=window.deVoice;
   const base=siteBase.href;
-  const shellName='de-shell:'+base+':2913688e4ad8';
+  const shellName='de-shell:'+base+':eb5884c891b2';
   const libraryURL=document.getElementById('libraryData').src;
   // Stage the first download before the app expands the compact data. The worker verifies it.
   async function stageLibrary(){
@@ -1006,6 +1058,81 @@ window.deOffline=(()=>{
   }
   const staged=stageLibrary().catch(()=>{});
   let registration,update='检查更新',shell='正在准备离线页面';
+  const receipt='de-update:'+base;
+  const version=document.querySelector('meta[name=app-version]').content.split(' ')[0];
+  let waiting=null,next,dismissed,phase='',completed=false;
+  try{
+    completed=sessionStorage.getItem(receipt)===shellName;
+    sessionStorage.removeItem(receipt);
+  }catch{}
+  function request(worker,type){
+    return new Promise((resolve,reject)=>{
+      const {port1,port2}=new MessageChannel();
+      function finish(result){
+        clearTimeout(timer);
+        worker.removeEventListener('statechange',changed);
+        port1.close();
+        if(result)resolve(result);else reject(Error('无法联系新版'));
+      }
+      function changed(){
+        if(worker.state==='activated')finish('activated');
+        if(worker.state==='redundant')finish();
+      }
+      const timer=setTimeout(()=>finish(),10000);
+      port1.onmessage=e=>finish(e.data);
+      if(type==='applyUpdate')worker.addEventListener('statechange',changed);
+      worker.postMessage(type,[port2]);
+    });
+  }
+  function renderUpdate(){
+    const host=document.querySelector('#app>.home');
+    if(!host)return;
+    const old=host.querySelector('#homeUpdate');
+    const state=phase?'busy':completed?'done':next&&dismissed!==waiting?'ready':'';
+    if(!state){old?.remove();return}
+    const bar=old||document.createElement('section');
+    bar.id='homeUpdate';
+    bar.dataset.state=state;
+    bar.setAttribute('aria-label','应用更新');
+    const symbol=state==='ready'?'<circle cx="12" cy="12" r="9.5"/><path d="M12 16V8m-4 4 4-4 4 4"/>':
+      state==='busy'?'<path d="M12 2.5a9.5 9.5 0 1 1-9.5 9.5"/>':'<path pathLength="1" d="M4.5 12.6 10 18 20 5.8"/>';
+    bar.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24">'+symbol+'</svg><span role="status" aria-live="polite"></span>'+
+      (state==='ready'?'<button id="applyUpdate">立即更新</button><button id="dismissUpdate" aria-label="关闭更新提示"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button>':'');
+    if(!old)host.append(bar);
+    bar.querySelector('span').textContent=phase||(completed?'已更新至 v'+version:'新版 v'+next.version+' 已就绪');
+    if(completed){
+      completed=false;
+      setTimeout(()=>{bar.classList.add('out');setTimeout(()=>bar.remove(),330)},1900);
+    }
+  }
+  async function applyUpdate(){
+    if(phase||!next||!waiting||page!=='home'||!save(saveError))return;
+    const target=waiting,raw=loadedRaw,expected=next.shell;
+    let reloading=false;
+    phase='正在保存学习进度…';
+    app.inert=true;
+    renderUpdate();
+    try{
+      if(!await deRecords.syncForUpdate(raw))return toast('未能确认进度已保存，请稍后重试');
+      if(page!=='home'||registration.waiting!==target)return;
+      phase='正在更新…';renderUpdate();
+      const result=await request(target,'applyUpdate');
+      if(result==='other')return toast('请先关闭其他德语单词页面，再点立即更新');
+      if(result!=='activated')return toast('新版文件不完整，请联网重试');
+      if(page!=='home'||raw!==loadedRaw||!storageCurrent())return;
+      try{sessionStorage.setItem(receipt,expected)}catch{}
+      location.reload();
+      reloading=true;
+    }catch{toast('未能完成更新，请稍后重试')}
+    finally{
+      if(!reloading){
+        app.inert=false;
+        phase='';
+        checkWaiting();
+        renderUpdate();
+      }
+    }
+  }
   function refresh(){
     const status=document.getElementById('offlineStatus');
     if(!status)return;
@@ -1013,8 +1140,19 @@ window.deOffline=(()=>{
     status.textContent=(unit?'仅首章有预制音频，':'')+shell;
   }
   function checkWaiting(){
-    update=registration.active&&registration.waiting?'新版已就绪，关闭后重开':'检查更新';
+    const worker=registration.active&&registration.waiting;
+    update=!worker?'检查更新':worker===waiting&&next?'新版已就绪，回首页更新':'新版已就绪，关闭后重开';
     refresh();
+    if(waiting===worker)return;
+    waiting=worker;next=null;
+    if(!phase)renderUpdate();
+    if(!worker)return;
+    request(worker,'updateInfo').then(info=>{
+      if(waiting!==worker||!info.version||info.shell===shellName)return;
+      next=info;
+      update='新版已就绪，回首页更新';
+      refresh();renderUpdate();
+    }).catch(()=>{if(waiting===worker)waiting=null});
   }
   async function shellStatus(){
     const cache=await caches.open(shellName);
@@ -1053,6 +1191,13 @@ window.deOffline=(()=>{
   const standalone=matchMedia('(display-mode:standalone)').matches||navigator.standalone;
   const install=standalone?'':'<button class="blue" id="installGuide">添加到主屏幕</button>';
   window.addEventListener('load',start);
+  function recheck(){
+    if(!registration||document.hidden||phase)return;
+    if(registration.waiting)checkWaiting();
+    else if(!registration.installing)registration.update().catch(()=>{});
+  }
+  window.addEventListener('online',recheck);
+  document.addEventListener('visibilitychange',recheck);
   function welcome(){
     const books=visibleBooks();
     show('welcome',`<div class="welcome">
@@ -1077,17 +1222,27 @@ window.deOffline=(()=>{
       <p class="installText sub">请从新图标进入，再恢复备份。首次使用可在学习设置下载离线单词发音。</p>`);
   }
   document.addEventListener('click',async e=>{
+    if(e.target.closest('#applyUpdate'))return applyUpdate();
+    if(e.target.closest('#dismissUpdate')){
+      dismissed=waiting;
+      const bar=e.target.closest('#homeUpdate');
+      bar.inert=true;
+      bar.classList.add('out');
+      setTimeout(()=>bar.remove(),220);
+      return;
+    }
     if(e.target.id==='installGuide')return guide(e.target);
     if(e.target.id!=='checkUpdate')return;
     try{
       if(!registration)return start();
+      if(next&&registration.waiting===waiting){dismissed=null;home();return}
       await registration.update();
       if(!registration.installing&&!registration.waiting)toast('已是最新版本');
       checkWaiting();
     }catch{toast('暂时无法检查更新')}
   });
   return {
-    ...window.deVoice,...window.deRecords,welcome,
+    ...window.deVoice,...window.deRecords,welcome,renderUpdate,
     settings(){
       inspect().catch(()=>{});
       if(registration?.active)shellStatus().catch(()=>{});
@@ -2498,7 +2653,7 @@ function settings(){
     <button class="blue defaultsLink" data-do="prefs:defaults">恢复默认练习设置</button>
     <footer class="sub appInfo">
       ${version?`<details><summary>德语单词 ${version} · 更新说明</summary>
-        <p>6,112 个词条有了预置助记，可在词卡的「我的助记」上方查看。选择题会避开更多意思相近的选项。原有学习进度和个人笔记保留。</p>
+        <p>以后新版准备好时，首页会显示更新提示。点「立即更新」会先保存学习进度，再切换到新版。也可以收起提示，继续学习。</p>
       </details>`:''}
       <p>意见反馈：<a href="mailto:${email}">${email}</a></p>
       <p class="authors">开发者：瞿文开（清华大学五道口金融学院）、<span>王雯鹤（清华大学语言教学中心）</span></p>
@@ -3579,6 +3734,7 @@ function home(){
     <hr><div class="row"><h2>今日计划</h2><button class="blue" data-do="limits">调整计划</button></div>
     <div class="counts">${showLearn?counter('learn'):''}${counter(full?'full':'review')}</div></section>
     <div class="shortcuts"><button data-do="training">${icon('pen')}单词训练</button><button data-do="list">${icon('book')}单词本</button><button data-do="check">${icon('check')}单词自检</button></div></div>`);
+  window.deOffline?.renderUpdate();
   if(!window.deOffline||loadedRaw!==null)coach('home',app.querySelector('[data-do=settings]'));
 }
 
