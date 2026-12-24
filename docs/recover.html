@@ -11,7 +11,7 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./icon-180.png">
 <link rel="icon" href="./icon-192.png">
-<meta name="app-version" content="1.0.0 (83b968)">
+<meta name="app-version" content="1.0.1 (e8194f)">
 <title>德语单词 · Deutsche Wörter</title>
 <script>
 // Apply the device preference before the browser starts reading the word library.
@@ -871,7 +871,7 @@ window.deRecords=(()=>{
       if(localStorage.getItem(libraryKey)!==raw)return;
       const t=table(store,'readwrite'),tx=t.transaction;
       const now=new Date(),day='day:'+Practice.today(now);
-      const value={raw,time:now.toISOString(),version:'1.0.0'};
+      const value={raw,time:now.toISOString(),version:'1.0.1'};
       let saved=false;
       tx.oncomplete=()=>{
         if(saved){expected=raw;problem=false}
@@ -962,7 +962,7 @@ window.deRecords=(()=>{
     if(storageBlocked)return recordPage(true,all);
     const last=all.get(1);
     const candidate=loadedRaw??(validCopy(last?.raw)?last.raw:null);
-    if(candidate&&last?.version!=='1.0.0'&&!all.has('upgrade-v1')){
+    if(candidate&&last?.version!=='1.0.1'&&!all.has('upgrade-v1')){
       try{await preserve('upgrade-v1',candidate)}catch{return recordPage(true,all)}
     }
     if(!storageCurrent())return;
@@ -995,7 +995,7 @@ window.deRecords=(()=>{
 window.deOffline=(()=>{
   const {unit,inspect}=window.deVoice;
   const base=siteBase.href;
-  const shellName='de-shell:'+base+':83b9682db2b5';
+  const shellName='de-shell:'+base+':e8194f3a4b15';
   const libraryURL=document.getElementById('libraryData').src;
   // Stage the first download before the app expands the compact data. The worker verifies it.
   async function stageLibrary(){
@@ -1222,6 +1222,7 @@ function makeBook(b){
 }
 const isFavorites=()=>active?.id==='favorites';
 const textbook=b=>b.id==='book1'||b.id==='book2';
+const textbookUnit=id=>id.startsWith('book');
 const publicSource=b=>textbook(b)||gradedBook(b);
 const visibleSource=b=>library.unlocked||publicSource(b);
 const visibleBooks=()=>library.books.filter(b=>b.custom||b.id==='favorites'||visibleSource(b));
@@ -1253,10 +1254,12 @@ function groupIDs(book,includeExcluded=false,views=null,subset=null){
   const ordered=book.order==='original'?[...units.keys()].filter(uid=>book.units.includes(uid)):book.units;
   return ordered.map(uid=>{
     const unit=units.get(uid),result=[];
-    const course=book.level==='course';
+    // Keep the saved scope of older mixed books until their edited draft is saved.
+    const level=book.limitMarksToTextbooks&&!textbookUnit(uid)?'':book.level;
+    const course=level==='course';
     const ids=course?(library.unlocked&&unit.course||[]):unit.words;
     for(const id of ids){
-      if(!course&&book.level&&![...book.level].some(m=>unit.marks[id]?.includes(m)))continue;
+      if(!course&&level&&![...level].some(m=>unit.marks[id]?.includes(m)))continue;
       if(excluded.has(id))continue;
       const i=wordIndex.get(id),raw=words[i];
       // Phrase entries remain searchable and can be explicitly collected.
@@ -1266,7 +1269,10 @@ function groupIDs(book,includeExcluded=false,views=null,subset=null){
       if(book.tags.length&&!book.tags.every(tag=>tag==='irregular'?w.irregular:w.tags.includes(tag)))continue;
       if(views){
         const uses=views.get(i)||[],view=reading(w,uid);
-        if(!uses.length||raw.distinct&&!uses.some(v=>v.lemma===w.lemma&&meaning(v)===meaning(view)))uses.push(view);
+        const match=uses.findIndex(v=>!raw.distinct||v.lemma===w.lemma&&meaning(v)===meaning(view));
+        if(match<0)uses.push(view);
+        // A supplement selected first must not displace the chapter of a paused exercise.
+        else if(book.limitMarksToTextbooks&&level&&!textbookUnit(uses[match].uid))uses[match]=view;
         views.set(i,uses);
       }
       if(!seen.has(id)){seen.add(id);result.push(i)}
@@ -1517,9 +1523,8 @@ function refreshCover(){
 }
 const levels={'':'全部词汇','*':'四级词汇 *','#':'六级词汇 #','*#':'全部标记词 * / #'};
 function levelSelect(b){
-  if(!b.custom&&!b.id.startsWith('book'))return '';
-  const course=library.unlocked&&(b.level==='course'||b.units.some(id=>id.startsWith('book')));
-  const choices=course?{...levels,course:'课程要求词汇'}:levels;
+  if(!b.units.some(textbookUnit))return '';
+  const choices=library.unlocked?{...levels,course:'课程要求词汇'}:levels;
   return `<label class="editRow">教材标记${menuButton('level','教材标记',choices,b.level)}</label>`;
 }
 function chooseFavorites(trigger){
@@ -1581,6 +1586,7 @@ function beginEdit(id){
   const book=library.books.find(b=>b.id===id);
   editor={book:book?structuredClone(book):{id:'b'+Date.now(),custom:true,name:'',units:[],pos:[],tags:[],excluded:[],level:'',order:'unit'},
           from:page,original:book,expanded:new Set(),find:'',scroll:0};
+  if(editor.book.custom)editor.book.limitMarksToTextbooks=true;
   editPage();
 }
 function toggleItem(items,key,yes){
@@ -1608,11 +1614,11 @@ function editPage(){
     ${coverEditor(b)}
     ${b.custom?`<div class="sources">
       <h3>教材章节</h3>${catalog.filter(textbook).map(chapters).join('')}
+      ${levelSelect(b)}
       ${library.unlocked?'<h3>校内补充</h3>'+catalog.filter(s=>!publicSource(s)).map(chapters).join(''):''}
       <h3>欧标分级词表</h3>
       <div class="unitChecks">${catalog.filter(gradedBook).map(s=>checkbox('unit',s.id,s.name,b.units.includes(s.id))).join('')}</div>
-    </div>` : ''}
-    ${levelSelect(b)}
+    </div>` : levelSelect(b)}
     ${b.custom?`
     <details data-source="filters" ${editor.expanded.has('filters')?'open':''}><summary>筛选<small>${b.pos.length+b.tags.length||''}</small></summary>
       <div class="chips">${chips('pos',filters)}</div>
@@ -1989,6 +1995,7 @@ function libraryInput(e){
   rememberEditor();
   if(d.unit)toggleItem(b.units,d.unit,el.checked);
   if(d.sourceAll)for(const u of catalog.find(c=>c.id===d.sourceAll).units)toggleItem(b.units,u.id,el.checked);
+  if(!b.units.some(textbookUnit))b.level='';
   for(const field of ['pos','tags'])if(d[field])toggleItem(b[field],d[field],el.checked);
 
   editPage();
@@ -2083,6 +2090,7 @@ function validateLibrary(data){
     ids.add(b.id);
     check(text(b.name)&&b.name.trim()&&list(b.units,id=>units.has(id))&&(b.id==='favorites'?!b.units.length:b.units.length));
     check(list(b.pos,k=>has(filters,k))&&list(b.tags,k=>has(special,k))&&list(b.excluded,known));
+    check(flag(b.limitMarksToTextbooks));
     const course=b.level==='course'&&data.unlocked===true&&(b.custom||b.id==='book1'||b.id==='book2')&&
       b.units.some(id=>units.get(id).course);
     check(has(orderNames,b.order)&&(b.level===undefined||has(levels,b.level)||course)&&!b.teacher);
@@ -2490,7 +2498,7 @@ function settings(){
     <button class="blue defaultsLink" data-do="prefs:defaults">恢复默认练习设置</button>
     <footer class="sub appInfo">
       ${version?`<details><summary>德语单词 ${version} · 更新说明</summary>
-        <p>新建词书时，教材章节和欧标分级词表分组显示。练习选项中的长单词保持完整。更新界面时，已下载的词库没有变化就可以直接复用。</p>
+        <p>「教材标记」只筛选教材章节。旧词书如有漏词，在「我的词书」中点编辑，点「下一步」核对新增词数，再点「保存并使用」。默认保留学习进度。</p>
       </details>`:''}
       <p>意见反馈：<a href="mailto:${email}">${email}</a></p>
       <p class="authors">开发者：瞿文开（清华大学五道口金融学院）、<span>王雯鹤（清华大学语言教学中心）</span></p>
