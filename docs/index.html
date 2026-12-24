@@ -11,7 +11,7 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./icon-180.png">
 <link rel="icon" href="./icon-192.png">
-<meta name="app-version" content="1.0.1 (e8194f)">
+<meta name="app-version" content="1.1.0 (291368)">
 <title>德语单词 · Deutsche Wörter</title>
 <script>
 // Apply the device preference before the browser starts reading the word library.
@@ -691,7 +691,7 @@ main:has(.quiz)~#notice{top:10px;bottom:auto}
 <dialog id="sheet"></dialog>
 <dialog id="choiceSheet" aria-labelledby="drawerTitle"></dialog>
 <div id="notice" role="status"></div>
-<script id="libraryData" src="./library-ad60170b0d335af9.js"
+<script id="libraryData" src="./library-4f7c701a4d10a44f.js"
   onerror="document.getElementById('app').textContent='词库未能加载，请联网后刷新。请保留网站数据。'"></script>
 <script>'use strict';
 // Both URLs keep the original database and recording cache. Each service
@@ -871,7 +871,7 @@ window.deRecords=(()=>{
       if(localStorage.getItem(libraryKey)!==raw)return;
       const t=table(store,'readwrite'),tx=t.transaction;
       const now=new Date(),day='day:'+Practice.today(now);
-      const value={raw,time:now.toISOString(),version:'1.0.1'};
+      const value={raw,time:now.toISOString(),version:'1.1.0'};
       let saved=false;
       tx.oncomplete=()=>{
         if(saved){expected=raw;problem=false}
@@ -962,7 +962,7 @@ window.deRecords=(()=>{
     if(storageBlocked)return recordPage(true,all);
     const last=all.get(1);
     const candidate=loadedRaw??(validCopy(last?.raw)?last.raw:null);
-    if(candidate&&last?.version!=='1.0.1'&&!all.has('upgrade-v1')){
+    if(candidate&&last?.version!=='1.1.0'&&!all.has('upgrade-v1')){
       try{await preserve('upgrade-v1',candidate)}catch{return recordPage(true,all)}
     }
     if(!storageCurrent())return;
@@ -995,7 +995,7 @@ window.deRecords=(()=>{
 window.deOffline=(()=>{
   const {unit,inspect}=window.deVoice;
   const base=siteBase.href;
-  const shellName='de-shell:'+base+':e8194f3a4b15';
+  const shellName='de-shell:'+base+':2913688e4ad8';
   const libraryURL=document.getElementById('libraryData').src;
   // Stage the first download before the app expands the compact data. The worker verifies it.
   async function stageLibrary(){
@@ -2498,7 +2498,7 @@ function settings(){
     <button class="blue defaultsLink" data-do="prefs:defaults">恢复默认练习设置</button>
     <footer class="sub appInfo">
       ${version?`<details><summary>德语单词 ${version} · 更新说明</summary>
-        <p>「教材标记」只筛选教材章节。旧词书如有漏词，在「我的词书」中点编辑，点「下一步」核对新增词数，再点「保存并使用」。默认保留学习进度。</p>
+        <p>6,112 个词条有了预置助记，可在词卡的「我的助记」上方查看。选择题会避开更多意思相近的选项。原有学习进度和个人笔记保留。</p>
       </details>`:''}
       <p>意见反馈：<a href="mailto:${email}">${email}</a></p>
       <p class="authors">开发者：瞿文开（清华大学五道口金融学院）、<span>王雯鹤（清华大学语言教学中心）</span></p>
@@ -2856,7 +2856,10 @@ function questionOptions(t){
   const key=primaryField(t.kind);
   if(!key||key==='spell'||!asks(t,key)||t.forms)return [];
   const learned=t.opts&&strictDrill()?new Set(pool()):null;
-  if(!t.samePos||!t.opts||t.opts.length<2||!t.opts.every(i=>(!catalog||visibleWord(i))&&(learned?learned.has(i):available(i)))){
+  // Recheck saved options after a library update without resetting the answer or the queue.
+  const valid=t.samePos&&t.opts?.length>=2&&t.opts.every(i=>(!catalog||visibleWord(i))&&(learned?learned.has(i):available(i)));
+  const views=valid&&t.opts.map(i=>lesson(i,i===t.i?t.uid:undefined));
+  if(!valid||views.some((w,j)=>views.slice(0,j).some(other=>sameWord(w,other)))){
     t.opts=variants(t.i,t.uid);
     t.samePos=true;
   }
@@ -3881,7 +3884,8 @@ function lesson(i,uid){
 const target=t=>lesson(t.i,t.uid);
 const bare=w=>w.base||w.lemma;
 const meaning=w=>w.senses[0].prompt||w.senses[0].meaning;
-const sameWord=(a,b)=>bare(a)===bare(b)||meaning(a)===meaning(b)||a.synonyms?.includes(b.lemma)||b.synonyms?.includes(a.lemma);
+const sameWord=(a,b)=>bare(a)===bare(b)||meaning(a)===meaning(b)||a.avoid?.includes(wordIndex.get(b.id))
+  ||a.synonyms?.includes(b.lemma)||b.synonyms?.includes(a.lemma);
 const pos=w=>w.pos==='verb'?(w.tags.includes('separable')?'可分动词':'动词'):tag(w);
 const wordIndex=new Map(words.map((w,i)=>[w.id,i]));
 function seedRecords(day){
