@@ -11,7 +11,7 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./icon-180.png">
 <link rel="icon" href="./icon-192.png">
-<meta name="app-version" content="1.1.1 (eb5884)">
+<meta name="app-version" content="1.2.0 (69516c)">
 <title>德语单词 · Deutsche Wörter</title>
 <script>
 // Apply the device preference before the browser starts reading the word library.
@@ -542,8 +542,13 @@ main:has(.quiz)~#notice{top:10px;bottom:auto}
 .review .options button{line-height:1.35;position:relative;padding-inline:1.25em}
 /* Let flex wrap whole buttons before splitting a German word. Reserve the check mark on every row. */
 .review .options:not(.wordChoices) button{min-width:auto;max-width:100%}
-.review .options button>span,.review [data-group=meaning] small{display:block;overflow-wrap:normal;hyphens:none}
-.review .options button::after{position:absolute;right:.25em;top:50%;transform:translateY(-50%)}
+.review .options button>span,.choices .bad>span{display:block;overflow-wrap:normal;hyphens:none}
+.choices .choice[data-group]{position:relative;padding-right:36px;min-width:0}
+.choices .choice[data-group]::after,.review .options button::after{position:absolute;right:.25em;top:50%;transform:translateY(-50%)}
+.choices .choice[data-group]::after,.review .wordChoices button::after{right:14px;font-size:21px}
+.quiz [data-group].bad>span{font-weight:600}
+.translation .meta+.meta{margin-top:0}
+.entry .usage{font-size:15px;line-height:1.65}
 .quiz [data-group]:disabled{opacity:1}
 .quiz [data-group].good:disabled{color:#006643;background:#d9f4e8}
 .quiz [data-group].bad:disabled{color:#992b2e;background:#fbe0df;transition:none}
@@ -736,7 +741,7 @@ main:has(.quiz)~#notice{top:10px;bottom:auto}
 <dialog id="sheet"></dialog>
 <dialog id="choiceSheet" aria-labelledby="drawerTitle"></dialog>
 <div id="notice" role="status"></div>
-<script id="libraryData" src="./library-4f7c701a4d10a44f.js"
+<script id="libraryData" src="./library-dc6c2e11bb5eaef5.js"
   onerror="document.getElementById('app').textContent='词库未能加载，请联网后刷新。请保留网站数据。'"></script>
 <script>'use strict';
 // Both URLs keep the original database and recording cache. Each service
@@ -1047,7 +1052,7 @@ window.deRecords=(()=>{
 window.deOffline=(()=>{
   const {unit,inspect}=window.deVoice;
   const base=siteBase.href;
-  const shellName='de-shell:'+base+':eb5884c891b2';
+  const shellName='de-shell:'+base+':69516ce9378a';
   const libraryURL=document.getElementById('libraryData').src;
   // Stage the first download before the app expands the compact data. The worker verifies it.
   async function stageLibrary(){
@@ -1385,6 +1390,34 @@ const publicWords=new Set(); // Built once from the actual textbook IDs, includi
 function visibleWord(i){
   const w=words[i];
   return !!w&&(library.unlocked||publicWords.has(w.alias||w.id));
+}
+function sourceLines(w){
+  // Supplementary and graded books can store the same headword under separate IDs.
+  const stem=[w.pos,w.gender,w.lemma].join('|');
+  const school=words[wordIndex.get(stem+'|')];
+  const id=school?.alias||school?.id||w.alias||w.id;
+  const ids=new Set([w.id,stem+'|','cefr|'+stem]);
+  const lines=[];
+  for(const b of catalog.filter(visibleSource)){
+    // Textbook aliases share a lesson, but the graded list distinguishes reflexive verbs.
+    const matches=b.units.filter(u=>textbook(b)?u.words.includes(id):u.words.some(key=>ids.has(key)));
+    if(!matches.length)continue;
+    if(textbook(b)){
+      const chapters=matches.map(u=>'E'+u.number).join('、');
+      const marks=matches.map(u=>u.marks[id]||'').join('');
+      const tags=[];
+      if(marks.includes('*'))tags.push('四级词汇');
+      if(marks.includes('#'))tags.push('六级词汇');
+      if(library.unlocked&&b.units.some(u=>u.course?.includes(id)))tags.push('课程要求');
+      lines.push('收录于《'+b.name+'》'+chapters+(tags.length?'（'+tags.join('/')+'）':''));
+    }else if(b.id==='a2'){
+      const parts=matches.map(u=>u.id==='a2-first150'?'前 150 句':'后 150 句');
+      lines.push('300 词例句（'+parts.join('/')+'）');
+    }else if(gradedBook(b)){
+      lines.push('欧标 '+b.id.slice(5).toUpperCase()+' 词汇');
+    }else lines.push(b.name);
+  }
+  return lines;
 }
 function matchWord(w,p){
   return p==='other'?!['noun','verb','adj','adv','prep'].includes(w.pos):w.pos===p;
@@ -2653,7 +2686,7 @@ function settings(){
     <button class="blue defaultsLink" data-do="prefs:defaults">恢复默认练习设置</button>
     <footer class="sub appInfo">
       ${version?`<details><summary>德语单词 ${version} · 更新说明</summary>
-        <p>以后新版准备好时，首页会显示更新提示。点「立即更新」会先保存学习进度，再切换到新版。也可以收起提示，继续学习。</p>
+        <p>选错时，错项会显示对应的德语和中文。词卡新增收录来源和欧标等级。修订了释义、例句、搭配和词形。</p>
       </details>`:''}
       <p>意见反馈：<a href="mailto:${email}">${email}</a></p>
       <p class="authors">开发者：瞿文开（清华大学五道口金融学院）、<span>王雯鹤（清华大学语言教学中心）</span></p>
@@ -2899,9 +2932,8 @@ const courseForms={
   Zentrum:'Jugendzentrum',Schmerz:'Augenschmerzen',Straße:'Kreuzbergstraße',See:'Westsee',
   Fach:'Lieblingsfach',Figur:'Hauptfigur',Werkstatt:'Autowerkstatt',Fest:'Frühlingsfest',
   Ausstellung:'Autoausstellung',Tafel:'Infotafel',Betriebswirtschaftslehre:'BWL',Recht:'recht',
-  Gleichberechtigung:'gleichberechtigt',Nachteil:'Nach teile',kaputtgehen:'kaputt gegangen',
   zwei:'2',drei:'3',hundert:'sechshundert',tausend:'Zweitausend',an:'am',bei:'beim',
-  beugen:'gebeugtem',aufsetzen:'Setz',welcher:'welchen',andere:'anderen',eigentlich:'eigentliche',ganz:'ganzen'
+  beugen:'gebeugtem',welcher:'welchen',andere:'anderen',eigentlich:'eigentliche',ganz:'ganzen'
 };
 function example(w,text=w.senses[0].examples[0].de){
   const base=w.lemma.replace(/^sich /,''),f=w.forms;
@@ -3014,7 +3046,7 @@ function questionOptions(t){
   // Recheck saved options after a library update without resetting the answer or the queue.
   const valid=t.samePos&&t.opts?.length>=2&&t.opts.every(i=>(!catalog||visibleWord(i))&&(learned?learned.has(i):available(i)));
   const views=valid&&t.opts.map(i=>lesson(i,i===t.i?t.uid:undefined));
-  if(!valid||views.some((w,j)=>views.slice(0,j).some(other=>sameWord(w,other)))){
+  if(!valid||views.some((w,j)=>w.pos!==views[0].pos||views.slice(0,j).some(other=>sameWord(w,other)))){
     t.opts=variants(t.i,t.uid);
     t.samePos=true;
   }
@@ -3245,11 +3277,15 @@ function paintChoice(b,correct){
   b.disabled=true;
   if(correct){
     for(const sibling of b.parentElement.children)sibling.disabled=true;
-  }else if(['word','meaning'].includes(b.dataset.group)){
-    const other=lesson(Number(b.dataset.i)),note=document.createElement('small');
-    note.textContent=b.dataset.group==='word'?label(other,'zh'):other.title;
-    b.append(note);
-    if(b.dataset.group==='meaning')fitOptions(b);
+  }else if(b.dataset.i!==undefined){
+    const other=lesson(Number(b.dataset.i)),head=document.createElement('span'),note=document.createElement('small');
+    head.lang='de';
+    head.textContent=other.title||other.lemma;
+    note.textContent=b.dataset.group==='word'?label(other,'zh'):b.textContent;
+    b.replaceChildren(head,note);
+    fitOptions(b);
+    b.setAttribute('aria-label',head.textContent+'，'+note.textContent+'，再选一次');
+    return;
   }
   b.setAttribute('aria-label',b.textContent+(correct?'，正确':'，再选一次'));
 }
@@ -3340,7 +3376,7 @@ function detail(i,pass,use,entry){
   const senses=glosses.filter((g,i)=>!glosses.some((other,j)=>
     j<i?other.split('，').includes(g):j===i+1&&other.startsWith(g+'，'))).join('；');
   const genderName={m:'阳性',n:'中性',f:'阴性',pl:'仅复数'}[w.gender]||'';
-  const plural=!w.answers?.plural&&(w.options?.plural||!catalog)?'复数 die '+w.plural:w.plural;
+  const plural=!w.answers?.plural&&(w.options?.plural||w.plural?.includes(' / ')||!catalog)?'复数 die '+w.plural:w.plural;
   const noun=w.pos==='noun'?`<div class="meta">${genderName}名词　${w.gender==='pl'?'':plural}${w.weak?weakForms(w):''}</div>`:'';
   const info=w.pos==='adj'&&w.options?.comparative?'比较级 '+w.forms.comparative+'　最高级 '+w.forms.superlative
     :w.forms.governs?'支配'+w.forms.governs:w.verbTag&&w.tags.includes('separable')?'可分动词':'';
@@ -3356,13 +3392,15 @@ function detail(i,pass,use,entry){
     </header>
     ${tabs}
     <div id="definition" ${tabs?`role="tabpanel" aria-labelledby="use${use}"`:''}>
-      <div class="translation"><h2>${noun?'':'<span class="sub">'+part+'</span> '}${senses}</h2>${noun}${info?`<p class="meta">${info}</p>`:''}</div>
+      <div class="translation"><h2>${noun?'':'<span class="sub">'+part+'</span> '}${senses}</h2>${noun}${info?`<p class="meta">${info}</p>`:''}
+        ${catalog?sourceLines(w).map(line=>`<p class="meta">${escapeText(line)}</p>`).join(''):''}</div>
       <section class="memory">
         ${w.memo?'<p class="preset"></p>':''}
         <label for="memo">我的助记</label>
         <textarea id="memo" class="note" aria-label="我的助记" rows="1" placeholder="添加我的助记…"></textarea>
       </section>
       <section aria-label="例句" class="sentences">${examples}</section>
+      ${w.usageNote?`<section class="usage" aria-label="用法">${escapeText(w.usageNote)}</section>`:''}
       ${w.collocations.length?`<section class="phrases"><h3>常用搭配</h3>
         ${w.collocations.map(c=>`<div><span lang="de">${c.de}</span><span class="sub">${c.zh}</span></div>`).join('')}</section>`:''}
       ${w.pos==='verb'?verbTables(w):''}
@@ -3384,7 +3422,7 @@ function fitHeadings(root){
   }
 }
 function fitOptions(root){
-  for(const el of root.querySelectorAll('.options button>span,[data-group=meaning] small')){
+  for(const el of root.querySelectorAll('.options button>span,.choice.bad>span')){
     el.style.fontSize='';
     if(el.scrollWidth>el.clientWidth){
       const size=parseFloat(getComputedStyle(el).fontSize);
