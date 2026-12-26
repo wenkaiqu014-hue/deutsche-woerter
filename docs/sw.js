@@ -1,11 +1,11 @@
 // Only an explicit request from the last open app window can bypass normal waiting.
 const base=self.registration.scope;
-const prefix='de-shell:'+base+':',name=prefix+'69516ce9378a';
-const assets={"credits.html":"39ae9828b7682677f1687930f5ded1d91200fee433d94e4718e6305e33a26fdc","icon-180.png":"581e2f53e08efb5960946006b503eb59e659c8e13e97d9b3a3fb206d7dce3938","icon-192.png":"fac329e6baca610073ae968649dca87320e8cafbf8d5c1f1ce00d12e52238567","icon-512.png":"013d4162c05149c3743e729f6dba1d6c60705ad9fb66789b39e9db06e7f91c37","library-dc6c2e11bb5eaef5.js":"dc6c2e11bb5eaef5646ebd0124275f777d623c8fd5ce2c50a188af41c2e1ecb2","manifest.webmanifest":"6cf6b8febdc6bd4c302231b585f0c5f4e03cfb2b75d39c22cec7784b0d8fce5e","index.html":"32f2fe6eb15cb0da59b4a3cfed42abf671032389ca80884e0bc74c152534b5d7"};
+const prefix='de-shell:'+base+':',name=prefix+'710509cecba2';
+const assets={"credits.html":"39ae9828b7682677f1687930f5ded1d91200fee433d94e4718e6305e33a26fdc","icon-180.png":"581e2f53e08efb5960946006b503eb59e659c8e13e97d9b3a3fb206d7dce3938","icon-192.png":"fac329e6baca610073ae968649dca87320e8cafbf8d5c1f1ce00d12e52238567","icon-512.png":"013d4162c05149c3743e729f6dba1d6c60705ad9fb66789b39e9db06e7f91c37","library-729b4fd901b044fa.js":"729b4fd901b044faffcc8ea5120be2f4ede47a3f9069cb3931955ff1d06d630e","manifest.webmanifest":"6cf6b8febdc6bd4c302231b585f0c5f4e03cfb2b75d39c22cec7784b0d8fce5e","index.html":"eed314322f8e72f6d4f853ba2e8799f5b51f69c6bb88ede421eb5104b1be0847"};
 self.addEventListener('message',event=>{
   const port=event.ports[0];
   if(!port||!event.source?.url?.startsWith(base))return;
-  if(event.data==='updateInfo')return port.postMessage({version:'1.2.0',shell:name});
+  if(event.data==='updateInfo')return port.postMessage({version:'1.2.1',shell:name});
   if(event.data!=='applyUpdate')return;
   event.waitUntil((async()=>{
     const windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});

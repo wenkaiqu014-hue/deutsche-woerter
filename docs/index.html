@@ -11,7 +11,7 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./icon-180.png">
 <link rel="icon" href="./icon-192.png">
-<meta name="app-version" content="1.2.0 (69516c)">
+<meta name="app-version" content="1.2.1 (710509)">
 <title>德语单词 · Deutsche Wörter</title>
 <script>
 // Apply the device preference before the browser starts reading the word library.
@@ -542,6 +542,7 @@ main:has(.quiz)~#notice{top:10px;bottom:auto}
 .review .options button{line-height:1.35;position:relative;padding-inline:1.25em}
 /* Let flex wrap whole buttons before splitting a German word. Reserve the check mark on every row. */
 .review .options:not(.wordChoices) button{min-width:auto;max-width:100%}
+.review .options button[data-group=article]:nth-child(4){flex-basis:100%}
 .review .options button>span,.choices .bad>span{display:block;overflow-wrap:normal;hyphens:none}
 .choices .choice[data-group]{position:relative;padding-right:36px;min-width:0}
 .choices .choice[data-group]::after,.review .options button::after{position:absolute;right:.25em;top:50%;transform:translateY(-50%)}
@@ -741,7 +742,7 @@ main:has(.quiz)~#notice{top:10px;bottom:auto}
 <dialog id="sheet"></dialog>
 <dialog id="choiceSheet" aria-labelledby="drawerTitle"></dialog>
 <div id="notice" role="status"></div>
-<script id="libraryData" src="./library-dc6c2e11bb5eaef5.js"
+<script id="libraryData" src="./library-729b4fd901b044fa.js"
   onerror="document.getElementById('app').textContent='词库未能加载，请联网后刷新。请保留网站数据。'"></script>
 <script>'use strict';
 // Both URLs keep the original database and recording cache. Each service
@@ -1052,7 +1053,7 @@ window.deRecords=(()=>{
 window.deOffline=(()=>{
   const {unit,inspect}=window.deVoice;
   const base=siteBase.href;
-  const shellName='de-shell:'+base+':69516ce9378a';
+  const shellName='de-shell:'+base+':710509cecba2';
   const libraryURL=document.getElementById('libraryData').src;
   // Stage the first download before the app expands the compact data. The worker verifies it.
   async function stageLibrary(){
@@ -1387,36 +1388,61 @@ const publicSource=b=>textbook(b)||gradedBook(b);
 const visibleSource=b=>library.unlocked||publicSource(b);
 const visibleBooks=()=>library.books.filter(b=>b.custom||b.id==='favorites'||visibleSource(b));
 const publicWords=new Set(); // Built once from the actual textbook IDs, including chapter aliases.
+const personAliases=new Map(),personPeers=new Map();
+const personId=id=>personAliases.get(id)||id;
+function registerPeople(){
+  // Only reviewed personal nouns can share a learning record. Keep all original IDs for imports.
+  const first=new Map();
+  for(const w of words){
+    if(!w.personNoun)continue;
+    const [form]=w.personNoun,a=first.get(form);
+    if(!a){first.set(form,w);continue}
+    const [main,alt]=a.lemma===form?[a,w]:[w,a];
+    personAliases.set(alt.id,main.id);
+    personPeers.set(main.id,alt.id);
+  }
+}
+function personView(w){
+  const other=words[wordIndex.get(personPeers.get(w.id))];
+  if(!other)return w;
+  const ids=units.get(w.uid)?.words||[];
+  const pair=ids.includes(other.id)&&!ids.includes(w.id)?[other,w]:[w,other];
+  const memo=[...new Set(pair.map(v=>v.memo).filter(Boolean))].join('\n');
+  return {...w,senses:pair.flatMap(v=>v.senses),memo,
+    cardGloss:w.personNoun[1],collocations:pair.flatMap(v=>v.collocations)};
+}
 function visibleWord(i){
   const w=words[i];
-  return !!w&&(library.unlocked||publicWords.has(w.alias||w.id));
+  return !!w&&!personAliases.has(w.id)&&(library.unlocked||publicWords.has(w.alias||w.id));
 }
 function sourceLines(w){
+  if(personAliases.has(w.id))w=words[wordIndex.get(personId(w.id))];
   // Supplementary and graded books can store the same headword under separate IDs.
   const stem=[w.pos,w.gender,w.lemma].join('|');
   const school=words[wordIndex.get(stem+'|')];
   const id=school?.alias||school?.id||w.alias||w.id;
-  const ids=new Set([w.id,stem+'|','cefr|'+stem]);
-  const lines=[];
+  const ids=new Set([w.id,stem+'|','cefr|'+stem,personPeers.get(w.id)]);
+  const lines=[],grades=[];
   for(const b of catalog.filter(visibleSource)){
     // Textbook aliases share a lesson, but the graded list distinguishes reflexive verbs.
-    const matches=b.units.filter(u=>textbook(b)?u.words.includes(id):u.words.some(key=>ids.has(key)));
+    const matches=b.units.filter(u=>textbook(b)?u.words.some(k=>personId(k)===id):u.words.some(key=>ids.has(key)));
     if(!matches.length)continue;
     if(textbook(b)){
       const chapters=matches.map(u=>'E'+u.number).join('、');
-      const marks=matches.map(u=>u.marks[id]||'').join('');
+      const marks=matches.map(u=>(u.marks[id]||'')+(u.marks[personPeers.get(id)]||'')).join('');
       const tags=[];
       if(marks.includes('*'))tags.push('四级词汇');
       if(marks.includes('#'))tags.push('六级词汇');
-      if(library.unlocked&&b.units.some(u=>u.course?.includes(id)))tags.push('课程要求');
+      if(library.unlocked&&b.units.some(u=>u.course?.some(k=>personId(k)===id)))tags.push('课程要求');
       lines.push('收录于《'+b.name+'》'+chapters+(tags.length?'（'+tags.join('/')+'）':''));
     }else if(b.id==='a2'){
       const parts=matches.map(u=>u.id==='a2-first150'?'前 150 句':'后 150 句');
       lines.push('300 词例句（'+parts.join('/')+'）');
     }else if(gradedBook(b)){
-      lines.push('欧标 '+b.id.slice(5).toUpperCase()+' 词汇');
+      grades.push(b.id.slice(5).toUpperCase());
     }else lines.push(b.name);
   }
+  if(grades.length)lines.push('欧标 '+grades.join(' / ')+' 词汇');
   return lines;
 }
 function matchWord(w,p){
@@ -1429,7 +1455,7 @@ function reading(w,uid){
   senses[0]={...sense,examples:front(sense.examples,k)};
   const view={...w,uid,senses};
   if(w.lemma==='stehen'&&n===1)view.verbTag='vi. + D';
-  return view;
+  return personPeers.has(w.id)?personView(view):view;
 }
 function groupIDs(book,includeExcluded=false,views=null,subset=null){
   if(book.id==='favorites'){
@@ -1446,8 +1472,9 @@ function groupIDs(book,includeExcluded=false,views=null,subset=null){
     const level=book.limitMarksToTextbooks&&!textbookUnit(uid)?'':book.level;
     const course=level==='course';
     const ids=course?(library.unlocked&&unit.course||[]):unit.words;
-    for(const id of ids){
-      if(!course&&level&&![...level].some(m=>unit.marks[id]?.includes(m)))continue;
+    for(const sourceId of ids){
+      if(!course&&level&&![...level].some(m=>unit.marks[sourceId]?.includes(m)))continue;
+      const id=personId(sourceId);
       if(excluded.has(id))continue;
       const i=wordIndex.get(id),raw=words[i];
       // Phrase entries remain searchable and can be explicitly collected.
@@ -1506,10 +1533,11 @@ function mountBook(id){
     const selected=new Set(all);
     prune(state,i=>selected.has(i));
   }
-  else prune(state,i=>words[i].pos!=='phrase');
+  else prune(state,i=>words[i].pos!=='phrase'&&(!active.pos.length||active.pos.some(p=>matchWord(words[i],p))));
   for(const session of Object.values(state.sessions)){
     for(const t of [...session.queue,...session.missed]){
       if(t.uid&&lesson(t.i,t.uid).uid!==t.uid){
+        if(personPeers.has(words[t.i].id)){t.uid=lesson(t.i).uid;continue}
         const {i,kind,miss,spellingMiss,hint,again}=t;
         for(const key in t)delete t[key];
         Object.assign(t,{i,kind,miss,spellingMiss,hint,again,uid:lesson(i).uid});
@@ -1587,6 +1615,96 @@ function migrateLessons(saved){
   }
   saved.lessonVersion=1;
 }
+function migratePeople(saved){
+  if(saved.peopleVersion===1)return false;
+  const merged=ids=>[...new Set(ids.map(personId))];
+  let changed=false;
+  function mapList(owner,key){
+    if(owner?.[key]?.some(id=>personAliases.has(id))){
+      owner[key]=merged(owner[key]);
+      changed=true;
+    }
+  }
+  function personal(p){
+    mapList(p,'stars');
+    for(const [alt,id] of personAliases){
+      if(!p.notes||!Object.hasOwn(p.notes,alt))continue;
+      p.notes[id]=[...new Set([p.notes[id],p.notes[alt]].filter(Boolean))].join('\n');
+      delete p.notes[alt];
+      changed=true;
+    }
+  }
+  function taskId(t){
+    if(personAliases.has(t.i)){t.i=personId(t.i);changed=true}
+    mapList(t,'opts');
+  }
+  personal(saved);
+  for(const book of saved.books){
+    const p=saved.progress[book.id];
+    personal(p);
+    for(const [alt,id] of personAliases){
+      // An excluded variant must not hide a selected variant from another chapter.
+      if(book.excluded.includes(id)||book.excluded.includes(alt)){
+        const members=new Set();
+        for(const uid of book.units){
+          const u=units.get(uid),level=book.limitMarksToTextbooks&&!textbookUnit(uid)?'':book.level;
+          for(const key of [id,alt]){
+            if(level==='course'?u.course?.includes(key):u.words.includes(key)&&
+                (!level||[...level].some(m=>u.marks[key]?.includes(m))))members.add(key);
+          }
+        }
+        const exclude=[...members].every(k=>book.excluded.includes(k));
+        book.excluded=book.excluded.filter(k=>k!==alt&&k!==id);
+        if(exclude)book.excluded.push(id);
+        changed=true;
+      }
+      const a=p.records[alt],b=p.records[id];
+      if(a){
+        const latest=!b||(a.reviewed||a.first||'')>(b.reviewed||b.first||'')?a:b;
+        const first=[a.first,b?.first].filter(Boolean).sort()[0]||null;
+        p.records[id]={...latest,first};
+        delete p.records[alt];
+        changed=true;
+      }
+      if(p.performance[alt]){
+        const stats=p.performance[id]??={};
+        for(const [kind,stat] of Object.entries(p.performance[alt])){
+          const previous=stats[kind];
+          stats[kind]=previous?{...(previous.last>stat.last?previous:stat),
+            attempts:previous.attempts+stat.attempts,errors:previous.errors+stat.errors}:stat;
+        }
+        delete p.performance[alt];
+        changed=true;
+      }
+    }
+    for(const key of ['cut','learned','errors'])mapList(p,key);
+    for(const key of ['seen','priority','errors'])mapList(p.cycle,key);
+    for(const s of Object.values(p.sessions)){
+      for(const key of ['passed','weak','sample','batch'])mapList(s,key);
+      if(s.previous)taskId(s.previous);
+      for(const name of ['queue','missed']){
+        const seen=new Map();
+        s[name]=s[name].filter(t=>{
+          taskId(t);
+          if(!personPeers.has(t.i))return true;
+          if(p.cut.includes(t.i)){changed=true;return false}
+          const key=[t.i,t.kind,!!t.again].join(':');
+          const earlier=seen.get(key);
+          if(!earlier){seen.set(key,t);return true}
+          if(t.miss||t.hint||t.spellingMiss)earlier.miss=true;
+          if(!earlier.draft&&t.draft)earlier.draft=t.draft;
+          if(t.failed)earlier.failed=[...new Set([...(earlier.failed||[]),...t.failed])];
+          if(t.only&&earlier.only)earlier.only=[...new Set([...earlier.only,...t.only])];
+          else delete earlier.only;
+          changed=true;
+          return false;
+        });
+      }
+    }
+  }
+  saved.peopleVersion=1;
+  return changed;
+}
 function migratePersonal(saved){
   // Runs only after validation. An explicit false keeps new users on the public shelf.
   const stars=new Set(),notes=new Map();
@@ -1611,7 +1729,7 @@ function readBooks(){
   const books=catalog.map(makeBook);
   if(!publicWords.size)for(const b of catalog.filter(publicSource))
     for(const u of b.units)for(const id of u.words)publicWords.add(id);
-  library={lessonVersion:1,catalogVersion:2,books,current:books[0].id,preferences:normalizeSettings({}),unlocked:false,stars:[],notes:{},
+  library={lessonVersion:1,peopleVersion:1,catalogVersion:2,books,current:books[0].id,preferences:normalizeSettings({}),unlocked:false,stars:[],notes:{},
     share:{books:[],fields:[]},progress:{}};
   try{
     loadedRaw=localStorage.getItem(libraryKey);
@@ -1621,6 +1739,11 @@ function readBooks(){
       migrateLessons(saved);
       delete saved.pinned;
       validateLibrary(saved);
+      if(migratePeople(saved)){
+        validateLibrary(saved);
+        const previous=libraryKey+'-before-people';
+        if(!localStorage.getItem(previous))localStorage.setItem(previous,loadedRaw);
+      }
       if(!saved.catalogVersion){
         saved.books.push(...books.filter(gradedBook));
         saved.catalogVersion=2;
@@ -1857,7 +1980,7 @@ function visiblePartner(w){
 function searchText(i,views=lessonViews){
   const w=views.get(i)?.[0]||words[i];
   const pair=visiblePartner(w);
-  return foldText([w,pair].filter(Boolean).flatMap(v=>[v.title,v.plural,...v.senses.map(s=>s.meaning)]).join(' '));
+  return foldText([w,pair].filter(Boolean).flatMap(v=>[entryTitle(v),v.lemma,v.plural,v.personNoun?.[1],v.personNoun?v.personNoun[0]+'r':'',...v.senses.map(s=>s.display||s.meaning)]).join(' '));
 }
 function wordPicker(){
   show('pickWords',header('逐词选择','<button class="blue icon" data-do="editPage">完成</button>','editPage')+
@@ -1874,7 +1997,7 @@ function pickedCandidates(){
 function drawPicker(){
   const b=editor.book;
   field('picker').innerHTML=pickedCandidates().map(i=>checkbox('exclude',words[i].id,
-    escapeText(editor.views.get(i)[0].title)+'<small>'+escapeText(meaning(editor.views.get(i)[0]))+'</small>',!b.excluded.includes(words[i].id))).join('')||'<p class="sub">没有匹配的词</p>';
+    escapeText(entryTitle(editor.views.get(i)[0]))+'<small>'+escapeText(displayedMeaning(editor.views.get(i)[0]))+'</small>',!b.excluded.includes(words[i].id))).join('')||'<p class="sub">没有匹配的词</p>';
   field('selection').textContent='已选 '+bookIDs(b).length+' 词';
 }
 function importable(source,target,ids,type){
@@ -2100,8 +2223,8 @@ function drawList(){
   field('matches').textContent=ids.length+' 词';
   field('found').innerHTML=ids.map(i=>{
     const w=lesson(i);
-    return `<div class="lexRow row"><button class="grow" data-do="detail" data-i="${i}"><span lang="de">${w.title}${stars.has(i)?' ★':''}</span>
-      <small>${tag(w)} ${meaning(w)}</small></button>${local.has(i)&&!available(i)?`<button class="blue" data-do="restore" data-i="${i}">恢复</button>`:''}</div>`;
+    return `<div class="lexRow row"><button class="grow" data-do="detail" data-i="${i}"><span lang="de">${entryTitle(w)}${stars.has(i)?' ★':''}</span>
+      <small>${tag(w)} ${displayedMeaning(w)}</small></button>${local.has(i)&&!available(i)?`<button class="blue" data-do="restore" data-i="${i}">恢复</button>`:''}</div>`;
   }).join('')||'<p class="section center">没有匹配的单词</p>';
 }
 function libraryAction(a,i,b){
@@ -2266,6 +2389,7 @@ function validateLibrary(data){
   }
 
   check(data.lessonVersion===1&&Array.isArray(data.books));
+  check(data.peopleVersion===undefined||data.peopleVersion===1);
   check(flag(data.unlocked));
   // v1 kept these fields per book. A partial v2 backup must never clear them.
   if(data.unlocked!==undefined)check(has(data,'stars')&&has(data,'notes')&&has(data.preferences,'flow')&&(data.preferences.rulesVersion===1?has(data.preferences,'attach'):has(data.preferences,'exam')));
@@ -2450,7 +2574,7 @@ function validCopy(raw){
 function localCopies(){
   const items=[];
   for(const [suffix,label] of [['-before-restore','恢复前'],['-unreadable','原始记录'],
-    ['-before-lessons','旧版课程'],['-before-textbook-marks','旧版教材']]){
+    ['-before-people','称谓合并前'],['-before-lessons','旧版课程'],['-before-textbook-marks','旧版教材']]){
     const raw=localStorage.getItem(libraryKey+suffix);
     if(!raw)continue;
     try{
@@ -2686,7 +2810,7 @@ function settings(){
     <button class="blue defaultsLink" data-do="prefs:defaults">恢复默认练习设置</button>
     <footer class="sub appInfo">
       ${version?`<details><summary>德语单词 ${version} · 更新说明</summary>
-        <p>选错时，错项会显示对应的德语和中文。词卡新增收录来源和欧标等级。修订了释义、例句、搭配和词形。</p>
+        <p>选错时，错项会显示对应的德语和中文。词卡新增收录来源和欧标等级。同一个称谓的男女形式合并学习，冠词题可选「der/die（按形容词变化）」。</p>
       </details>`:''}
       <p>意见反馈：<a href="mailto:${email}">${email}</a></p>
       <p class="authors">开发者：瞿文开（清华大学五道口金融学院）、<span>王雯鹤（清华大学语言教学中心）</span></p>
@@ -2932,8 +3056,9 @@ const courseForms={
   Zentrum:'Jugendzentrum',Schmerz:'Augenschmerzen',Straße:'Kreuzbergstraße',See:'Westsee',
   Fach:'Lieblingsfach',Figur:'Hauptfigur',Werkstatt:'Autowerkstatt',Fest:'Frühlingsfest',
   Ausstellung:'Autoausstellung',Tafel:'Infotafel',Betriebswirtschaftslehre:'BWL',Recht:'recht',
+  Gleichberechtigung:'gleichberechtigt',Nachteil:'Nach teile',kaputtgehen:'kaputt gegangen',
   zwei:'2',drei:'3',hundert:'sechshundert',tausend:'Zweitausend',an:'am',bei:'beim',
-  beugen:'gebeugtem',welcher:'welchen',andere:'anderen',eigentlich:'eigentliche',ganz:'ganzen'
+  beugen:'gebeugtem',aufsetzen:'Setz',welcher:'welchen',andere:'anderen',eigentlich:'eigentliche',ganz:'ganzen'
 };
 function example(w,text=w.senses[0].examples[0].de){
   const base=w.lemma.replace(/^sich /,''),f=w.forms;
@@ -2953,6 +3078,7 @@ function example(w,text=w.senses[0].examples[0].de){
     if(imperative!=='—')(prefix?finite:forms).add(imperative);
     if(base==='abnehmen')finite.add('nimm');
   }else if(w.pos==='noun'){
+    if(w.personNoun)for(const ending of ['','r','n'])forms.add(w.personNoun[0]+ending);
     for(const v of [w.plural,w.weak,...(w.plural?.match(/[A-ZÄÖÜ][a-zäöüß]+/g)||[])]){
       if(!v)continue;
       forms.add(v);forms.add(v+'n');
@@ -3004,15 +3130,18 @@ function tag(w){
   if(w.verbTag)return w.verbTag;
   return ({verb:'v.',adj:'adj.',adv:'adv.',art:'Art.',pron:'pron.',prep:'prep.',num:'num.',conj:'conj.',particle:'语气词',interjection:'感叹词',phrase:'短语'})[w.pos]||w.pos;
 }
+const personLabel=w=>w.personNoun&&w.gender==='f'?w.personNoun[1]:'';
+const entryTitle=w=>w.personNoun?'der/die '+w.personNoun[0]:w.title||w.lemma;
+const titleAudio=w=>w.personNoun&&w.personNoun[0]!==w.lemma?w.lemma:w.title;
 function label(w,kind){
-  if(w.pos==='verb'&&['zh','first'].includes(kind))return 'v. '+meaning(w);
-  return (w.pos==='noun'?'n. ':tag(w)+' ')+meaning(w);
+  if(w.pos==='verb'&&['zh','first'].includes(kind))return 'v. '+displayedMeaning(w);
+  return (w.pos==='noun'?'n. ':tag(w)+' ')+displayedMeaning(w);
 }
 function previousWord(s){
   if(!s.previous)return '';
   const w=target(s.previous),mark=s.previous.mark;
   // A one-word retry must not print its own answer above the question.
-  const summary=bare(w)===bare(target(task()))?'上一词':w.title+'　'+meaning(w);
+  const summary=bare(w)===bare(target(task()))?'上一词':entryTitle(w)+'　'+displayedMeaning(w);
   return `<button class="previous" data-do="previous" aria-label="查看上一词">
     <span class="${mark==='✓'?'right':mark==='×'?'wrong':''}">${mark}</span>
     <span class="summary">${summary}</span></button>`;
@@ -3063,6 +3192,12 @@ function group(key,title,values,answer){
   return `<div><p>${title}</p><div role="group" aria-label="${title}" class="options">${buttons}</div></div>`;
 }
 function formRow(w,key,t){
+  if(w.personNoun&&key==='article'){
+    const both='der/die（按形容词变化）';
+    return group(key,'指人时的定冠词（单数主格，选完整答案）',[...w.options.article,both],both);
+  }
+  if(w.personNoun&&key==='plural')
+    return group(key,'复数（已给定冠词 die）',w.options.plural,w.plural);
   if(key==='weak'){
     t.weakCase??=2+Math.floor(Math.random()*3);
     const prefix=caseArticles[t.weakCase]+' ',answer=prefix+w.weak;
@@ -3084,7 +3219,7 @@ function wordOptions(w,t,opts){
   const first=t.kind==='first',zh=t.kind==='zh',key=primaryField(t.kind);
   const buttons=opts.map(j=>{
     const other=j===t.i?w:lesson(j);
-    const text=first?label(other,'first'):zh?`<span lang="de">${bare(other)}</span>`:meaning(other);
+    const text=first?label(other,'first'):zh?`<span lang="de">${bare(other)}</span>`:displayedMeaning(other);
     return `<button data-do="${first||zh?'choose':'pick'}" data-group="${key}" data-i="${j}" data-ok="${j===t.i}"${first?' class="choice"':''}>${text}</button>`;
   }).join('');
   return `<div role="group" aria-label="${zh?'德语单词':'词义'}" class="${first?'choices':'options wordChoices'}">${buttons}</div>`;
@@ -3118,8 +3253,9 @@ function prepareSpelling(w,t,input){
 }
 function revealed(w,kind){
   const spell=kind==='spell';
-  return `<div class="answerWord" role="status"><h1 class="word${spell?' spelled':''}" lang="de">${w.lemma}</h1>
-    <p class="meaning${spell?' spellMeaning':''}">${label(w,'forms')}</p></div>`;
+  const [head,gloss]=w.personNoun||[w.lemma,label(w,'forms')];
+  return `<div class="answerWord" role="status"><h1 class="word${spell?' spelled':''}" lang="de">${head}</h1>
+    <p class="meaning${spell?' spellMeaning':''}">${gloss}</p></div>`;
 }
 function renderQuestion(previous){
   const s=current(),t=task(),old=field('write');
@@ -3157,7 +3293,7 @@ function renderQuestion(previous){
   const left=s.queue.filter(a=>retry||a.kind===kind).length;
   const headword=spokenWord(t);
   const spelling=kind==='spell'&&!t.forms,pad=spelling&&state.keyboard!==false;
-  let prompt=`<h1 class="word" lang="de">${headword}</h1>`,answers='';
+  let prompt=`<h1 class="word" lang="de">${kind==='first'||kind==='check'?entryTitle(w):headword}</h1>`,answers='';
   if(t.forms){
     prompt=revealed(w,kind);
     answers=`<div class="review">${keys.map(k=>formRow(w,k,t)).join('')}</div>`;
@@ -3236,7 +3372,7 @@ function enableSwipe(){
 }
 function spokenWord(t){
   const w=target(t);
-  return t.kind==='first'||t.kind==='check'?w.title:w.lemma;
+  return t.kind==='first'||t.kind==='check'?titleAudio(w):w.lemma;
 }
 function offerAnswer(input){
   input.dataset.reveal='1';
@@ -3280,7 +3416,7 @@ function paintChoice(b,correct){
   }else if(b.dataset.i!==undefined){
     const other=lesson(Number(b.dataset.i)),head=document.createElement('span'),note=document.createElement('small');
     head.lang='de';
-    head.textContent=other.title||other.lemma;
+    head.textContent=entryTitle(other);
     note.textContent=b.dataset.group==='word'?label(other,'zh'):b.textContent;
     b.replaceChildren(head,note);
     fitOptions(b);
@@ -3358,7 +3494,8 @@ function detail(i,pass,use,entry){
       detailIds=[i,i];
       use=detailUses.indexOf(entry);
     }else{
-      detailIds=catalog?words.flatMap((v,j)=>v.lemma===entry.lemma&&!v.alias&&visibleWord(j)?[j]:[]):[i];
+      detailIds=catalog?words.flatMap((v,j)=>
+        (v.lemma===entry.lemma||entry.personNoun&&v.personNoun?.[0]===entry.personNoun[0])&&!v.alias&&visibleWord(j)?[j]:[]):[i];
       if(!detailIds.includes(i))detailIds=[i];
       detailUses=detailIds.map(j=>j===i?entry:lesson(j));
       use=detailIds.indexOf(i);
@@ -3367,26 +3504,36 @@ function detail(i,pass,use,entry){
   detailId=i=detailIds[use];
   const w=detailWord=detailUses[use];
   const posNames={adj:'形容词',adv:'副词',prep:'介词',conj:'连词',particle:'语气词',art:'冠词',pron:'代词'};
-  const names=detailUses[0].passive?['系动词（变成）','助动词（被动）']:detailUses.map(v=>posNames[v.pos]||v.title);
+  const names=detailUses[0].passive?['系动词（变成）','助动词（被动）']:detailUses.map(v=>
+    v.personNoun?entryTitle(v):posNames[v.pos]||v.title);
   const tabs=names.length>1?`<div class="uses" role="tablist" aria-label="${bare(w)} 的用法">
     ${names.map((name,n)=>`<button role="tab" id="use${n}" data-do="use" data-i="${n}" aria-selected="${use===n}" aria-controls="definition" tabindex="${use===n?0:-1}">${name}</button>`).join('')}</div>`:'';
   const part=w.verbTag||(detailUses[0].passive?'v.':pos(w));
   // Keep the lesson sense first. Do not repeat a standalone synonym on the card.
-  const glosses=[...new Set(w.senses.map(s=>s.meaning.replace(/（(?:反身|[阳阴中]性(?:，(?:无复数|复数[A-Za-zäöüÄÖÜß]+))?)）$/,'')))];
-  const senses=glosses.filter((g,i)=>!glosses.some((other,j)=>
+  const glosses=[...new Set(w.senses.map(s=>(s.display||s.meaning).replace(/（(?:反身|[阳阴中]性(?:，(?:无复数|复数[A-Za-zäöüÄÖÜß]+))?)）$/,'')))];
+  const senses=w.cardGloss||personLabel(w)||glosses.filter((g,i)=>!glosses.some((other,j)=>
     j<i?other.split('，').includes(g):j===i+1&&other.startsWith(g+'，'))).join('；');
   const genderName={m:'阳性',n:'中性',f:'阴性',pl:'仅复数'}[w.gender]||'';
-  const plural=!w.answers?.plural&&(w.options?.plural||w.plural?.includes(' / ')||!catalog)?'复数 die '+w.plural:w.plural;
-  const noun=w.pos==='noun'?`<div class="meta">${genderName}名词　${w.gender==='pl'?'':plural}${w.weak?weakForms(w):''}</div>`:'';
+  const plural=!w.answers?.plural&&(w.options?.plural||!catalog)?'复数 die '+w.plural:
+    w.plural&&!w.plural.includes('复数')&&w.gender!=='pl'?'复数 '+w.plural:w.plural;
+  const person=w.personNoun?.[0];
+  const noun=person?`<div class="meta">按形容词变化　复数 <span lang="de">die ${person}n</span><br>
+    <span lang="de">ein ${person}r　/　eine ${person}</span></div>`
+    :w.pos==='noun'?`<div class="meta">${genderName}名词　${w.gender==='pl'?'':plural}${w.weak?weakForms(w):''}</div>`:'';
   const info=w.pos==='adj'&&w.options?.comparative?'比较级 '+w.forms.comparative+'　最高级 '+w.forms.superlative
     :w.forms.governs?'支配'+w.forms.governs:w.verbTag&&w.tags.includes('separable')?'可分动词':'';
-  const examples=w.senses.map((s,n)=>s.examples.map((e,k)=>`<div class="sentence">
+  const shown=new Set();
+  const examples=w.senses.map((s,n)=>s.examples.map((e,k)=>{
+    if(shown.has(e.de))return '';
+    shown.add(e.de);
+    return `<div class="sentence">
     <div><p lang="de" class="example">${example(w,e.de)}</p><p class="sub">${e.zh}</p></div>
-    ${window.deVoice?.exact(e.de)?ib('audio','朗读例句','sentence:'+n+':'+k):''}</div>`).join('')).join('');
+    ${window.deVoice?.exact(e.de)?ib('audio','朗读例句','sentence:'+n+':'+k):''}</div>`;
+  }).join('')).join('');
   const saved=state.stars.includes(i);
   sheet.innerHTML=`<article class="entry">
     <header class="entryHead">
-      <h1 lang="de" id="lemma" tabindex="-1" autofocus>${w.title}</h1>${listen(w.title)}
+      <h1 lang="de" id="lemma" tabindex="-1" autofocus>${entryTitle(w)}</h1>${listen(titleAudio(w))}
       <div class="grow"></div>
       <button class="icon ${saved?'saved':''}" aria-label="收藏" aria-pressed="${saved}" data-do="star">${icon('star')}</button>
     </header>
@@ -3400,7 +3547,7 @@ function detail(i,pass,use,entry){
         <textarea id="memo" class="note" aria-label="我的助记" rows="1" placeholder="添加我的助记…"></textarea>
       </section>
       <section aria-label="例句" class="sentences">${examples}</section>
-      ${w.usageNote?`<section class="usage" aria-label="用法">${escapeText(w.usageNote)}</section>`:''}
+      ${!person&&w.usageNote?`<section class="usage" aria-label="用法">${escapeText(w.usageNote)}</section>`:''}
       ${w.collocations.length?`<section class="phrases"><h3>常用搭配</h3>
         ${w.collocations.map(c=>`<div><span lang="de">${c.de}</span><span class="sub">${c.zh}</span></div>`).join('')}</section>`:''}
       ${w.pos==='verb'?verbTables(w):''}
@@ -3460,6 +3607,10 @@ function spellingMatches(w,text,partial=false){
       else return partial&&alt.startsWith(typed.slice(n));
     }
     return n===typed.length;
+  }
+  if(w.personNoun){
+    const [form]=w.personNoun;
+    return [form,form+'r','der '+form,'die '+form].some(matches);
   }
   return [w.lemma,w.title,bare(w)].some(matches);
 }
@@ -4073,11 +4224,13 @@ const task=()=>current().queue[0];
 const lessonViews=new Map();
 function lesson(i,uid){
   const uses=lessonViews.get(i);
-  return (uid&&uses?.find(u=>u.uid===uid))||uses?.[0]||choices[i];
+  return (uid&&uses?.find(u=>u.uid===uid))||uses?.[0]||
+    (catalog&&choices[i]?.personNoun?personView(choices[i]):choices[i]);
 }
 const target=t=>lesson(t.i,t.uid);
 const bare=w=>w.base||w.lemma;
 const meaning=w=>w.senses[0].prompt||w.senses[0].meaning;
+const displayedMeaning=w=>(w.personNoun&&w.cardGloss)||personLabel(w)||w.senses[0].prompt||w.senses[0].display||w.senses[0].meaning;
 const sameWord=(a,b)=>bare(a)===bare(b)||meaning(a)===meaning(b)||a.avoid?.includes(wordIndex.get(b.id))
   ||a.synonyms?.includes(b.lemma)||b.synonyms?.includes(a.lemma);
 const pos=w=>w.pos==='verb'?(w.tags.includes('separable')?'可分动词':'动词'):tag(w);
@@ -4202,7 +4355,7 @@ function resetBook(book,trigger){
 function list(){
   if(catalog)return wordList();
   show('list',header('单词本')+`<div class="pad stack">${entries.map((w,i)=>{
-    return `<div class="row"><button class="listitem row" data-do="detail" data-i="${i}"><b>${w.title}${state.stars.includes(i)?' ★':''}</b><small>${tag(w)} ${meaning(w)}</small></button>
+    return `<div class="row"><button class="listitem row" data-do="detail" data-i="${i}"><b>${entryTitle(w)}${state.stars.includes(i)?' ★':''}</b><small>${tag(w)} ${displayedMeaning(w)}</small></button>
     ${available(i)?'':`<button style="white-space:nowrap" class="blue" data-do="restore" data-i="${i}">恢复</button>`}</div>`
   }).join('')}</div>`);
 }
@@ -4383,7 +4536,7 @@ document.addEventListener('click',e=>{
     case 'restore':state.cut=state.cut.filter(j=>j!==i);if(catalog)syncShared('cut',i);save();list();break;
     case 'close':stopSpeech();sheet.close();break;
     case 'audio':{
-      play(sheet.open?detailWord.title:spokenWord(task()),null,b);break;
+      play(sheet.open?titleAudio(detailWord):spokenWord(task()),null,b);break;
     }
     case 'star':changeStar(detailId,b);break;
     case 'hint':case 'soundHint':hint(true,b);break;
@@ -4394,14 +4547,15 @@ document.addEventListener('click',e=>{
 function openEntryLink(){
   let slug;
   try{slug=decodeURIComponent(location.hash.slice(1))}catch{return}
-  const i=entries.findIndex((w,i)=>w.lemma===slug&&(!catalog||visibleWord(i)));
+  const i=entries.findIndex((w,i)=>w.lemma===slug&&(!catalog||visibleWord(i)||personAliases.has(w.id)));
   if(i<0||locked)return;
   list();
-  const id=wordIndex.get(entries[i].alias)??i;
+  const id=wordIndex.get(entries[i].alias)??(catalog?wordIndex.get(personId(entries[i].id)):i);
   const view=catalog?lesson(id):entries[i];
-  detail(id,undefined,undefined,view.lemma===slug?view:entries[i]);
+  detail(id,undefined,undefined,view.lemma===slug||view.personNoun?view:entries[i]);
 }
 if(catalog){
+  registerPeople();
   readBooks();
 }
 else{normalizeSettings(state);if(!Object.keys(state.records).length){seedRecords(Practice.today());save()}}
